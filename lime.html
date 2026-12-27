@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>для тебя — 3D ASCII Роза</title>
+  <style>
+    :root {
+      --bg-center: #14030a;
+      --bg-mid: #0a0206;
+      --bg-edge: #060104;
+      --text-main: #f5e8ee;
+      --glass-bg: rgba(12, 8, 12, 0.82);
+      --glass-border: rgba(255, 165, 195, 0.18);
+      --accent: #ff4764;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 38%, var(--bg-center) 0%, var(--bg-mid) 50%, var(--bg-edge) 100%);
+      font-family: 'SF Mono', 'Menlo', 'Monaco', 'Consolas', 'Courier New', monospace;
+      color: var(--text-main);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Fullscreen Canvas */
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #scene:active {
+      cursor: grabbing;
+    }
+
+    /* Top Centered Typewriter Header */
+    .header-wrap {
+      position: fixed;
+      top: max(14px, 3vh);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      pointer-events: none;
+      text-align: center;
+      width: 78%;
+    }
+
+    .typewriter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(16px, 4.2vw, 22px);
+      font-weight: 400;
+      letter-spacing: 0.1em;
+      color: var(--text-main);
+      text-shadow: 0 0 18px rgba(255, 71, 100, 0.5);
+      min-height: 1.4em;
+    }
+
+    .cursor {
+      display: inline-block;
+      margin-left: 2px;
+      color: var(--accent);
+      font-weight: 700;
+      animation: blink 0.85s step-end infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* Top-Right Settings Gear Button */
+    .settings-btn {
+      position: fixed;
+      top: max(12px, 2.5vh);
+      right: 12px;
+      z-index: 30;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 165, 195, 0.2);
+      background: rgba(16, 10, 15, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(245, 232, 238, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .settings-btn:hover, .settings-btn.active {
+      color: #fff;
+      background: rgba(38, 12, 24, 0.9);
+      border-color: rgba(255, 120, 160, 0.5);
+      box-shadow: 0 0 16px rgba(255, 71, 100, 0.3);
+    }
+
+    /* Settings Drawer */
+    .settings-panel {
+      position: fixed;
+      top: calc(max(12px, 2.5vh) + 46px);
+      right: 12px;
+      z-index: 30;
+      width: min(308px, calc(100vw - 24px));
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+      padding: 15px;
+      border-radius: 14px;
+      background: rgba(13, 9, 14, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.78);
+      opacity: 0;
+      transform: translateY(-8px) scale(0.97);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .settings-panel.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .settings-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(245, 232, 238, 0.6);
+      margin-bottom: 12px;
+    }
+
+    .field {
+      margin-bottom: 11px;
+    }
+
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11px;
+      color: rgba(245, 232, 238, 0.82);
+      margin-bottom: 5px;
+    }
+
+    .field-header label {
+      margin-bottom: 0;
+    }
+
+    .field-val {
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .field input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 165, 195, 0.2);
+      background: rgba(7, 3, 8, 0.88);
+      color: #fff;
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .field input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .field input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .palette-btn, .seg-btn {
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 165, 195, 0.15);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(245, 232, 238, 0.88);
+      font-family: inherit;
+      font-size: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .palette-btn {
+      justify-content: flex-start;
+    }
+
+    .palette-btn:hover, .seg-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .palette-btn.active, .seg-btn.active {
+      border-color: rgba(255, 130, 165, 0.7);
+      background: rgba(255, 71, 100, 0.24);
+      color: #fff;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .seg-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 165, 195, 0.15);
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      font-size: 11px;
+      color: rgba(245, 232, 238, 0.88);
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .ctrl-btn {
+      flex: 1;
+      padding: 8px 6px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 165, 195, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 71, 100, 0.24);
+      border-color: var(--accent);
+    }
+
+    /* Compact macOS-Style Floating Python Code Window */
+    .code-window {
+      position: fixed;
+      bottom: max(10px, 1.8vh);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(460px, calc(100vw - 20px));
+      height: 118px;
+      border-radius: 12px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.72), 0 0 22px rgba(210, 16, 48, 0.14);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    .code-window.hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(14px) scale(0.96);
+      pointer-events: none;
+    }
+
+    .code-header {
+      height: 26px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 165, 195, 0.09);
+      background: rgba(255, 255, 255, 0.03);
+      flex-shrink: 0;
+    }
+
+    .traffic-lights {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+    .dot.red { background: #ff5f56; }
+    .dot.yellow { background: #ffbd2e; }
+    .dot.green { background: #27c93f; }
+
+    .code-title {
+      font-size: 11px;
+      color: rgba(245, 232, 238, 0.6);
+    }
+
+    .code-close {
+      background: none;
+      border: none;
+      color: rgba(245, 232, 238, 0.5);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .code-close:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .code-body {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      padding: 4px 0;
+    }
+
+    .code-scroll {
+      will-change: transform;
+    }
+
+    .code-line {
+      display: flex;
+      align-items: center;
+      height: 16px;
+      padding: 0 10px 0 6px;
+      font-size: 10px;
+      line-height: 16px;
+      white-space: pre;
+      transition: background-color 0.2s ease;
+    }
+
+    .code-line.active {
+      background: linear-gradient(90deg, rgba(255, 71, 100, 0.28) 0%, rgba(255, 71, 100, 0.04) 100%);
+      box-shadow: inset 2px 0 0 #ff4764;
+    }
+
+    .ln {
+      width: 22px;
+      text-align: right;
+      margin-right: 10px;
+      color: rgba(245, 232, 238, 0.28);
+      flex-shrink: 0;
+      font-size: 9px;
+    }
+
+    .code-line.active .ln {
+      color: rgba(255, 160, 188, 0.9);
+    }
+
+    /* Python Syntax Colors */
+    .kw { color: #ff79a8; }
+    .fn { color: #82cfff; }
+    .num { color: #f6b97c; }
+    .str { color: #b5e898; }
+    .op { color: #d4b8c7; }
+    .var { color: #efe3e8; }
+    .const { color: #d2a8ff; }
+
+    /* Floating Reopen Code Button */
+    .reopen-code {
+      position: fixed;
+      bottom: max(12px, 2vh);
+      right: 12px;
+      z-index: 20;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: rgba(14, 10, 15, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(245, 232, 238, 0.85);
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: all 0.22s ease;
+    }
+
+    .reopen-code.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Full-Viewport 3D ASCII Rose & Starry Bokeh Canvas -->
+  <canvas id="scene"></canvas>
+
+  <!-- Top Typewriter Header -->
+  <div class="header-wrap">
+    <div class="typewriter">
+      <span id="typewriter-text">для тебя:</span><span class="cursor">|</span>
+    </div>
+  </div>
+
+  <!-- Top-Right Settings Button -->
+  <button class="settings-btn" id="settings-toggle" aria-label="Настройки">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+  </button>
+
+  <!-- Settings Drawer -->
+  <div class="settings-panel" id="settings-panel">
+    <div class="settings-title">Настройки сцены</div>
+
+    <div class="field">
+      <label for="input-caption">Заголовок</label>
+      <input type="text" id="input-caption" value="для тебя:" maxlength="32">
+    </div>
+
+    <div class="field">
+      <label for="input-word">Текст в лепестках</label>
+      <input type="text" id="input-word" value="длятебя" maxlength="24">
+    </div>
+
+    <div class="field">
+      <label>Цветовая тема</label>
+      <div class="palette-grid" id="palette-grid">
+        <button class="palette-btn active" data-palette="velvet">
+          <span class="swatch" style="background:#c40e2a"></span>Бархатная алая
+        </button>
+        <button class="palette-btn" data-palette="neon">
+          <span class="swatch" style="background:#ff1e68"></span>Неоновая малина
+        </button>
+        <button class="palette-btn" data-palette="white">
+          <span class="swatch" style="background:#f2ecee"></span>Белая роза
+        </button>
+        <button class="palette-btn" data-palette="gold">
+          <span class="swatch" style="background:#f5b041"></span>Золотая роза
+        </button>
+        <button class="palette-btn" data-palette="midnight" style="grid-column: span 2;">
+          <span class="swatch" style="background:#3b82f6"></span>Полночный неон
+        </button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-header">
+        <label for="input-contrast">Контрастность</label>
+        <span class="field-val" id="contrast-val">1.35</span>
+      </div>
+      <input type="range" id="input-contrast" min="0.7" max="1.8" step="0.05" value="1.35">
+    </div>
+
+    <div class="field">
+      <div class="field-header">
+        <label for="input-stars">Звёзды и блики</label>
+        <span class="field-val" id="stars-val">1.00</span>
+      </div>
+      <input type="range" id="input-stars" min="0.0" max="1.5" step="0.05" value="1.0">
+    </div>
+
+    <div class="field">
+      <label>Детализация</label>
+      <div class="seg-row" id="detail-row">
+        <button class="seg-btn active" data-detail="high">High</button>
+        <button class="seg-btn" data-detail="ultra">Ultra</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="checkbox-row">
+        <span>Цикл с распадом</span>
+        <input type="checkbox" id="input-dissolve" checked>
+      </label>
+    </div>
+
+    <div class="controls-row">
+      <button class="ctrl-btn" id="btn-playpause">Пауза</button>
+      <button class="ctrl-btn" id="btn-replay">Сначала</button>
+    </div>
+  </div>
+
+  <!-- Compact macOS-Style Code Window -->
+  <div class="code-window" id="code-window">
+    <div class="code-header">
+      <div class="traffic-lights">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <div class="code-title">bloom.py — main()</div>
+      <button class="code-close" id="code-close" aria-label="Свернуть код">×</button>
+    </div>
+    <div class="code-body">
+      <div class="code-scroll" id="code-scroll"></div>
+    </div>
+  </div>
+
+  <!-- Floating Reopen Code Button -->
+  <button class="reopen-code" id="reopen-code">&lt;/&gt;</button>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. TIMELINE, UPWARD-CUPPED HYBRID-TEA ROSE LAYERS & COLOR PALETTES
+      // =========================================================================
+      const LOOP_DURATION = 16.0;
+      const BLOOM_START = 0.2;
+      const BLOOM_END = 4.5;
+      const DISSOLVE_START = 12.5;
+      const DISSOLVE_END = 15.2;
+      const GOLDEN_ANGLE = 2.399963229728653;
+
+      // 6 lush concentric spiral layers (44 petals total).
+      // Every layer uses monotonic upward y(u) so petals ALWAYS cup upward & inward.
+      const PETAL_LAYERS = [
+        // Layer 0: tight upright spiral heart (5 petals)
+        { count: 5, r0: 0.05, r1: 0.22, y0: 0.08, y1: 0.98, belly: 0.05, inwardTop: 0.045, lipFlare: 0.00, point: 0.005, arcW: 1.06, twist: 0.72 },
+        // Layer 1: inner deep goblet cup (6 petals)
+        { count: 6, r0: 0.10, r1: 0.36, y0: 0.05, y1: 1.03, belly: 0.08, inwardTop: 0.015, lipFlare: 0.012, point: 0.015, arcW: 0.92, twist: 0.44 },
+        // Layer 2: inner-mid lush cup (7 petals)
+        { count: 7, r0: 0.14, r1: 0.52, y0: 0.03, y1: 1.04, belly: 0.11, inwardTop: 0.00,  lipFlare: 0.032, point: 0.028, arcW: 0.80, twist: 0.24 },
+        // Layer 3: mid-outer overlapping bowl (8 petals)
+        { count: 8, r0: 0.17, r1: 0.70, y0: 0.01, y1: 0.99, belly: 0.14, inwardTop: 0.00,  lipFlare: 0.055, point: 0.042, arcW: 0.70, twist: 0.12 },
+        // Layer 4: outer full bowl (9 petals)
+        { count: 9, r0: 0.20, r1: 0.90, y0: -0.01, y1: 0.92, belly: 0.16, inwardTop: 0.00, lipFlare: 0.070, point: 0.048, arcW: 0.62, twist: 0.05 },
+        // Layer 5: outermost guard petals opening gracefully to ~48-55 deg (9 petals)
+        { count: 9, r0: 0.23, r1: 1.10, y0: -0.03, y1: 0.76, belly: 0.15, inwardTop: 0.00, lipFlare: 0.055, point: 0.038, arcW: 0.56, twist: 0.02 }
+      ];
+
+      const PALETTES = {
+        velvet: {
+          petal: [
+            [22, 1, 6],       // deep near-black wine crevice
+            [102, 4, 20],     // dark velvet crimson
+            [196, 14, 38],    // rich hybrid-tea crimson
+            [255, 86, 112],   // radiant coral-pink rim
+            [255, 236, 240]   // near-white luminous edge
+          ],
+          leaf: [
+            [7, 18, 8],
+            [26, 54, 22],
+            [56, 96, 38],
+            [118, 166, 72],
+            [218, 242, 184]
+          ],
+          bokeh: 'rgba(196, 14, 38, ',
+          starTint: '#ffd6de',
+          centerBg: '#14030a',
+          accent: '#ff4764'
+        },
+        neon: {
+          petal: [
+            [28, 2, 16],
+            [130, 8, 52],
+            [238, 22, 92],
+            [255, 108, 162],
+            [255, 240, 248]
+          ],
+          leaf: [
+            [6, 22, 16],
+            [20, 62, 40],
+            [46, 118, 72],
+            [106, 192, 128],
+            [216, 248, 222]
+          ],
+          bokeh: 'rgba(255, 30, 104, ',
+          starTint: '#ffd4e8',
+          centerBg: '#1c0310',
+          accent: '#ff1e68'
+        },
+        white: {
+          petal: [
+            [26, 20, 24],
+            [88, 74, 82],
+            [168, 152, 160],
+            [228, 218, 224],
+            [255, 252, 254]
+          ],
+          leaf: [
+            [8, 22, 12],
+            [28, 60, 32],
+            [60, 104, 52],
+            [122, 174, 96],
+            [220, 244, 202]
+          ],
+          bokeh: 'rgba(220, 200, 212, ',
+          starTint: '#ffffff',
+          centerBg: '#120d12',
+          accent: '#e8d8e0'
+        },
+        gold: {
+          petal: [
+            [32, 15, 2],
+            [118, 62, 10],
+            [212, 138, 28],
+            [255, 208, 92],
+            [255, 250, 224]
+          ],
+          leaf: [
+            [10, 22, 8],
+            [32, 58, 22],
+            [66, 104, 36],
+            [132, 174, 72],
+            [226, 242, 180]
+          ],
+          bokeh: 'rgba(245, 176, 65, ',
+          starTint: '#fff2cc',
+          centerBg: '#180f03',
+          accent: '#f5b041'
+        },
+        midnight: {
+          petal: [
+            [6, 12, 34],
+            [18, 44, 122],
+            [46, 112, 226],
+            [122, 188, 255],
+            [238, 248, 255]
+          ],
+          leaf: [
+            [6, 22, 22],
+            [18, 56, 52],
+            [42, 102, 86],
+            [102, 172, 144],
+            [212, 246, 234]
+          ],
+          bokeh: 'rgba(59, 130, 246, ',
+          starTint: '#d8ebff',
+          centerBg: '#060c1f',
+          accent: '#5ca4ff'
+        }
+      };
+
+      const state = {
+        caption: 'для тебя:',
+        word: 'длятебя',
+        paletteKey: 'velvet',
+        contrast: 1.35,
+        starsBrightness: 1.0,
+        detail: 'high',
+        dissolveEnabled: true,
+        paused: false,
+        codeVisible: true,
+        elapsed: 0,
+        lastFrameTime: 0,
+        isDragging: false,
+        lastPointerX: 0,
+        lastPointerY: 0,
+        dragYaw: 0,
+        targetDragYaw: 0,
+        dragPitch: 0,
+        targetDragPitch: 0,
+        dissolveCaptured: false,
+        particles: []
+      };
+
+      // Precomputed 128-entry color LUTs
+      const LUT_SIZE = 128;
+      const petalLUT = new Array(LUT_SIZE);
+      const leafLUT = new Array(LUT_SIZE);
+
+      function buildLUT(stops, outArr) {
+        for (let i = 0; i < LUT_SIZE; i++) {
+          let t = i / (LUT_SIZE - 1);
+          t = Math.pow(t, 1.0 / state.contrast);
+          t = t * t * (3 - 2 * t);
+          t = Math.max(0, Math.min(1, t));
+
+          const scaled = t * (stops.length - 1);
+          const idx = Math.min(stops.length - 2, Math.floor(scaled));
+          const frac = scaled - idx;
+          const c0 = stops[idx];
+          const c1 = stops[idx + 1];
+
+          const r = Math.round(c0[0] + (c1[0] - c0[0]) * frac);
+          const g = Math.round(c0[1] + (c1[1] - c0[1]) * frac);
+          const b = Math.round(c0[2] + (c1[2] - c0[2]) * frac);
+          outArr[i] = `rgb(${r},${g},${b})`;
+        }
+      }
+
+      function rebuildColorLUTs() {
+        const pal = PALETTES[state.paletteKey] || PALETTES.velvet;
+        buildLUT(pal.petal, petalLUT);
+        buildLUT(pal.leaf, leafLUT);
+      }
+      rebuildColorLUTs();
+
+      // =========================================================================
+      // 2. CANVAS, OFFSCREEN BUFFERS & TYPED-ARRAY ASCII Z-BUFFER
+      // =========================================================================
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d', { alpha: true });
+
+      const roseCanvas = document.createElement('canvas');
+      const roseCtx = roseCanvas.getContext('2d', { alpha: true });
+
+      const glowCanvas = document.createElement('canvas');
+      const glowCtx = glowCanvas.getContext('2d', { alpha: true });
+
+      let width = 360, height = 640, dpr = 1;
+      let cellW = 4.0, cellH = 4.6;
+      let gridCols = 90, gridRows = 140;
+
+      let zBuf = new Float32Array(1);
+      let lightBuf = new Float32Array(1);
+      let uBuf = new Float32Array(1);
+      let petalIdBuf = new Int16Array(1);
+      let matBuf = new Uint8Array(1); // 0 = petal, 1 = botanical green, 2 = dewdrop
+      let finalShadeBuf = new Float32Array(1);
+
+      // =========================================================================
+      // 3. STARRY BOKEH BACKGROUND PARTICLES
+      // =========================================================================
+      const bokehOrbs = Array.from({ length: 18 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 34 + Math.random() * 88,
+        vx: (Math.random() - 0.5) * 0.009,
+        vy: (Math.random() - 0.5) * 0.009,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.45 + Math.random() * 0.65,
+        alpha: 0.03 + Math.random() * 0.05
+      }));
+
+      const STAR_COLORS = ['#ffffff', '#ffd6de', '#ffe8c8', '#ffa8be'];
+      const starDots = Array.from({ length: 90 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.55 + Math.random() * 1.45,
+        vx: (Math.random() - 0.5) * 0.004,
+        vy: -0.002 - Math.random() * 0.005,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.9 + Math.random() * 2.1,
+        baseAlpha: 0.25 + Math.random() * 0.65,
+        color: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)]
+      }));
+
+      const sparkleStars = Array.from({ length: 16 }, (_, i) => {
+        const angle = (i / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+        const dist = 0.26 + Math.random() * 0.22;
+        return {
+          x: 0.5 + Math.cos(angle) * dist * 0.9,
+          y: 0.42 + Math.sin(angle) * dist * 0.85,
+          size: 5 + Math.random() * 8,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.7 + Math.random() * 1.1,
+          rotSpeed: (Math.random() - 0.5) * 0.35,
+          rot: Math.random() * Math.PI
+        };
+      });
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(1, window.innerWidth || 360);
+        height = Math.max(1, window.innerHeight || 640);
+
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+
+        roseCanvas.width = canvas.width;
+        roseCanvas.height = canvas.height;
+
+        glowCanvas.width = Math.max(1, Math.floor(width * 0.25));
+        glowCanvas.height = Math.max(1, Math.floor(height * 0.25));
+
+        const minDim = Math.min(width, height);
+        const isUltra = state.detail === 'ultra';
+        const targetCols = width < 520 ? (isUltra ? 124 : 104) : (isUltra ? 140 : 118);
+        cellW = Math.max(2.6, Math.min(5.6, (minDim * 0.92) / targetCols));
+        cellH = cellW * 1.14;
+
+        gridCols = Math.max(1, Math.ceil(width / cellW));
+        gridRows = Math.max(1, Math.ceil(height / cellH));
+
+        const total = gridCols * gridRows;
+        zBuf = new Float32Array(total);
+        lightBuf = new Float32Array(total);
+        uBuf = new Float32Array(total);
+        petalIdBuf = new Int16Array(total);
+        matBuf = new Uint8Array(total);
+        finalShadeBuf = new Float32Array(total);
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+
+      // =========================================================================
+      // 4. 3D MATH, CAMERA PROJECTION & SOLID TRIANGLE Z-BUFFER RASTERIZER
+      // =========================================================================
+      function clamp(val, min, max) {
+        return val < min ? min : val > max ? max : val;
+      }
+
+      function mix(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function easeOutCubic(t) {
+        const c = clamp(t, 0, 1);
+        return 1 - Math.pow(1 - c, 3);
+      }
+
+      // Directional top-right-front key light
+      const lLen = Math.hypot(0.54, 0.66, 0.52);
+      const LX = 0.54 / lLen;
+      const LY = 0.66 / lLen;
+      const LZ = 0.52 / lLen;
+
+      let cosY = 1, sinY = 0, cosX = 1, sinX = 0, cosZ = 1, sinZ = 0;
+      let camScale = 200, camCenterX = 200, camCenterY = 200;
+      const CAM_DIST = 5.4;
+
+      let minGx = 0, maxGx = 0, minGy = 0, maxGy = 0;
+
+      // Pre-allocated vertex buffers (zero GC churn)
+      const MAX_VERTS = 160;
+      const vPosX = new Float32Array(MAX_VERTS);
+      const vPosY = new Float32Array(MAX_VERTS);
+      const vPosZ = new Float32Array(MAX_VERTS);
+      const vScrX = new Float32Array(MAX_VERTS);
+      const vScrY = new Float32Array(MAX_VERTS);
+      const vCamZ = new Float32Array(MAX_VERTS);
+      const vShade = new Float32Array(MAX_VERTS);
+      const vU = new Float32Array(MAX_VERTS);
+
+      const dewGlints = [];
+
+      // Transform right-handed 3D point (+Y up, +Z toward viewer) into camera space
+      function worldToCam(wx, wy, wz) {
+        const sx = wx * cosZ - wy * sinZ;
+        const sy = wx * sinZ + wy * cosZ;
+        const yx = sx * cosY + wz * sinY;
+        const yz = -sx * sinY + wz * cosY;
+        // Positive pitch tilts top of rose toward viewer (looking slightly down into heart)
+        const py = sy * cosX - yz * sinX;
+        const pz = sy * sinX + yz * cosX;
+        return [yx, py, pz];
+      }
+
+      function rasterizeTriangle(i0, i1, i2, partId, matType) {
+        const x0 = vScrX[i0], y0 = vScrY[i0], z0 = vCamZ[i0], s0 = vShade[i0], u0 = vU[i0];
+        const x1 = vScrX[i1], y1 = vScrY[i1], z1 = vCamZ[i1], s1 = vShade[i1], u1 = vU[i1];
+        const x2 = vScrX[i2], y2 = vScrY[i2], z2 = vCamZ[i2], s2 = vShade[i2], u2 = vU[i2];
+
+        const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+        if (Math.abs(area) < 1e-4) return;
+        const invArea = 1 / area;
+
+        const bx0 = Math.max(0, Math.floor(Math.min(x0, x1, x2)));
+        const bx1 = Math.min(gridCols - 1, Math.ceil(Math.max(x0, x1, x2)));
+        const by0 = Math.max(0, Math.floor(Math.min(y0, y1, y2)));
+        const by1 = Math.min(gridRows - 1, Math.ceil(Math.max(y0, y1, y2)));
+
+        if (bx0 > bx1 || by0 > by1) return;
+
+        for (let gy = by0; gy <= by1; gy++) {
+          const py = gy + 0.5;
+          const row = gy * gridCols;
+          for (let gx = bx0; gx <= bx1; gx++) {
+            const px = gx + 0.5;
+            const w0 = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) * invArea;
+            const w1 = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) * invArea;
+            const w2 = 1 - w0 - w1;
+
+            if (w0 >= -0.015 && w1 >= -0.015 && w2 >= -0.015) {
+              const z = w0 * z0 + w1 * z1 + w2 * z2;
+              const idx = row + gx;
+              if (z > zBuf[idx]) {
+                zBuf[idx] = z;
+                lightBuf[idx] = w0 * s0 + w1 * s1 + w2 * s2;
+                uBuf[idx] = w0 * u0 + w1 * u1 + w2 * u2;
+                petalIdBuf[idx] = partId;
+                matBuf[idx] = matType;
+
+                if (gx < minGx) minGx = gx;
+                if (gx > maxGx) maxGx = gx;
+                if (gy < minGy) minGy = gy;
+                if (gy > maxGy) maxGy = gy;
+              }
+            }
+          }
+        }
+      }
+
+      function shadeAndRasterizeMesh(uSegs, vSegs, partId, matType, aoPower, lipBoost, isLeaf, collectDew) {
+        const vStride = vSegs + 1;
+
+        for (let iu = 0; iu <= uSegs; iu++) {
+          const u = iu / uSegs;
+          const uPrev = Math.max(0, iu - 1);
+          const uNext = Math.min(uSegs, iu + 1);
+
+          // Deep wine shadow at petal base (u < 0.35), bright luminous upper rim (u > 0.85)
+          const baseAO = aoPower > 0 ? Math.pow(u, aoPower) : 1.0;
+          const lipHighlight = (lipBoost > 0 && u > 0.82)
+            ? Math.pow((u - 0.82) / 0.18, 1.45) * lipBoost
+            : 0;
+
+          for (let iv = 0; iv <= vSegs; iv++) {
+            const v = (iv / vSegs) * 2 - 1;
+            const vPrev = Math.max(0, iv - 1);
+            const vNext = Math.min(vSegs, iv + 1);
+            const idx = iu * vStride + iv;
+
+            const iUp = uNext * vStride + iv;
+            const iUm = uPrev * vStride + iv;
+            const iVp = iu * vStride + vNext;
+            const iVm = iu * vStride + vPrev;
+
+            const ux = vPosX[iUp] - vPosX[iUm];
+            const uy = vPosY[iUp] - vPosY[iUm];
+            const uz = vPosZ[iUp] - vPosZ[iUm];
+
+            const vx = vPosX[iVp] - vPosX[iVm];
+            const vy = vPosY[iVp] - vPosY[iVm];
+            const vz = vPosZ[iVp] - vPosZ[iVm];
+
+            let nx = uy * vz - uz * vy;
+            let ny = uz * vx - ux * vz;
+            let nz = ux * vy - uy * vx;
+            const nLen = Math.hypot(nx, ny, nz) || 1;
+            nx /= nLen; ny /= nLen; nz /= nLen;
+
+            const cp = worldToCam(vPosX[idx], vPosY[idx], vPosZ[idx]);
+            const cn = worldToCam(nx, ny, nz);
+
+            // Double-sided velvet normal facing camera (+Z)
+            const sign = cn[2] >= 0 ? 1 : -1;
+            const fnx = cn[0] * sign;
+            const fny = cn[1] * sign;
+            const fnz = cn[2] * sign;
+
+            const dotL = fnx * LX + fny * LY + fnz * LZ;
+            const diffuse = Math.max(0, dotL) * 0.88 + Math.max(0, -dotL) * 0.12;
+            const rim = Math.pow(1 - Math.abs(fnz), 2.1) * (isLeaf ? 0.24 : 0.36);
+
+            let shade = (0.04 + 0.72 * diffuse + rim) * (0.14 + 0.86 * baseAO)
+                      + lipHighlight * (0.50 + 0.50 * diffuse);
+
+            if (isLeaf) {
+              const vein = Math.sin((u * 9 - Math.abs(v) * 4.5) * Math.PI) * 0.07;
+              const midrib = Math.exp(-v * v * 28) * 0.12;
+              shade += (vein + midrib) * diffuse;
+            }
+
+            vShade[idx] = clamp(shade, 0, 1);
+            vU[idx] = u;
+
+            const depth = Math.max(0.5, CAM_DIST - cp[2]);
+            const persp = (CAM_DIST / depth) * camScale;
+            const sx = camCenterX + cp[0] * persp;
+            const sy = camCenterY - cp[1] * persp;
+            vScrX[idx] = sx / cellW;
+            vScrY[idx] = sy / cellH;
+            vCamZ[idx] = cp[2];
+
+            // Deterministic dewdrop glints on outer sunlit petal rims & leaves
+            if (collectDew && dotL > 0.38 && cp[2] > -0.25) {
+              if ((!isLeaf && iu === uSegs - 1 && (iv === 2 || iv === 4)) ||
+                  (isLeaf && (iu === 4 || iu === 6) && (iv === 2 || iv === 4))) {
+                dewGlints.push({
+                  x: sx,
+                  y: sy,
+                  z: cp[2],
+                  gx: Math.floor(sx / cellW),
+                  gy: Math.floor(sy / cellH),
+                  intensity: clamp((dotL - 0.32) * 1.45, 0, 1),
+                  isLeaf: isLeaf
+                });
+              }
+            }
+          }
+        }
+
+        for (let iu = 0; iu < uSegs; iu++) {
+          const r0 = iu * vStride;
+          const r1 = (iu + 1) * vStride;
+          for (let iv = 0; iv < vSegs; iv++) {
+            const a = r0 + iv;
+            const b = r1 + iv;
+            const c = r1 + iv + 1;
+            const d = r0 + iv + 1;
+            rasterizeTriangle(a, b, c, partId, matType);
+            rasterizeTriangle(a, c, d, partId, matType);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 5. PROCEDURAL 3D ANATOMY: STEM, THORNS, CALYX, SEPALS, LEAVES & BLOOM
+      // =========================================================================
+      function stemCenter(s) {
+        const y = -0.20 - s * 2.02;
+        const x = -0.32 * Math.pow(s, 1.32) - 0.04 * Math.sin(s * Math.PI);
+        const z = 0.05 * Math.sin(s * Math.PI * 0.85);
+        return [x, y, z];
+      }
+
+      function renderCompleteRose(t) {
+        zBuf.fill(-Infinity);
+        petalIdBuf.fill(-1);
+        dewGlints.length = 0;
+
+        minGx = gridCols; maxGx = 0;
+        minGy = gridRows; maxGy = 0;
+
+        const bloomRaw = state.dissolveEnabled
+          ? (t - BLOOM_START) / (BLOOM_END - BLOOM_START)
+          : (state.elapsed - BLOOM_START) / (BLOOM_END - BLOOM_START);
+        const bloom = easeOutCubic(bloomRaw);
+
+        // Classic 3/4 view looking slightly down (~26 deg = +0.45 rad), clamped [+8 deg, +46 deg]
+        const yaw = state.elapsed * 0.28 + state.dragYaw;
+        const pitch = clamp(0.45 + Math.sin(state.elapsed * 0.5) * 0.03 + state.dragPitch, 0.14, 0.80);
+        const swayZ = Math.sin(state.elapsed * 0.72) * 0.032;
+
+        cosY = Math.cos(yaw);   sinY = Math.sin(yaw);
+        cosX = Math.cos(pitch); sinX = Math.sin(pitch);
+        cosZ = Math.cos(swayZ); sinZ = Math.sin(swayZ);
+
+        const minDim = Math.min(width, height);
+        const availH = state.codeVisible ? Math.max(240, height - 142) : height;
+        camScale = Math.min(minDim * 0.30, availH * 0.27);
+        camCenterX = width * 0.52;
+        camCenterY = state.codeVisible
+          ? Math.max(availH * 0.42, height * 0.34)
+          : height * 0.41;
+
+        let partId = 0;
+
+        // A. 3D CURVED GREEN STEM
+        partId++;
+        const stemU = 10, stemV = 6;
+        for (let iu = 0; iu <= stemU; iu++) {
+          const s = iu / stemU;
+          const c = stemCenter(s);
+          const rad = mix(0.058, 0.042, s);
+          for (let iv = 0; iv <= stemV; iv++) {
+            const ang = (iv / stemV) * Math.PI * 2;
+            const idx = iu * (stemV + 1) + iv;
+            vPosX[idx] = c[0] + Math.cos(ang) * rad;
+            vPosY[idx] = c[1];
+            vPosZ[idx] = c[2] + Math.sin(ang) * rad;
+          }
+        }
+        shadeAndRasterizeMesh(stemU, stemV, partId, 1, 0, 0, false, false);
+
+        // B. 4 SMALL THORNS ALONG THE STEM
+        const thornSpecs = [
+          { s: 0.24, ang: 0.5 },
+          { s: 0.46, ang: 3.4 },
+          { s: 0.66, ang: 1.2 },
+          { s: 0.84, ang: 4.1 }
+        ];
+        for (let ti = 0; ti < thornSpecs.length; ti++) {
+          partId++;
+          const ts = thornSpecs[ti];
+          const c = stemCenter(ts.s);
+          const dx = Math.cos(ts.ang), dz = Math.sin(ts.ang);
+          const px = -dz, pz = dx;
+          const tU = 3, tV = 2;
+          for (let iu = 0; iu <= tU; iu++) {
+            const u = iu / tU;
+            const w = (1 - u) * 0.028;
+            const out = 0.04 + u * 0.085;
+            const drop = -u * u * 0.045;
+            for (let iv = 0; iv <= tV; iv++) {
+              const v = (iv / tV) * 2 - 1;
+              const idx = iu * (tV + 1) + iv;
+              vPosX[idx] = c[0] + dx * out + px * v * w;
+              vPosY[idx] = c[1] + drop + (1 - u) * v * 0.015;
+              vPosZ[idx] = c[2] + dz * out + pz * v * w;
+            }
+          }
+          shadeAndRasterizeMesh(tU, tV, partId, 1, 0, 0, false, false);
+        }
+
+        // C. GREEN CALYX RECEPTACLE
+        partId++;
+        const calU = 5, calV = 8;
+        for (let iu = 0; iu <= calU; iu++) {
+          const u = iu / calU;
+          const y = mix(-0.22, 0.03, u);
+          const rad = 0.055 + Math.sin(u * Math.PI * 0.88) * 0.165;
+          for (let iv = 0; iv <= calV; iv++) {
+            const ang = (iv / calV) * Math.PI * 2;
+            const idx = iu * (calV + 1) + iv;
+            vPosX[idx] = Math.cos(ang) * rad;
+            vPosY[idx] = y;
+            vPosZ[idx] = Math.sin(ang) * rad;
+          }
+        }
+        shadeAndRasterizeMesh(calU, calV, partId, 1, 0.3, 0, false, false);
+
+        // D. 5 POINTED GREEN SEPALS CURVING UNDER OUTER PETALS
+        const sepU = 6, sepV = 4;
+        for (let si = 0; si < 5; si++) {
+          partId++;
+          const phi = (si / 5) * Math.PI * 2 + 0.35;
+          const cosP = Math.cos(phi), sinP = Math.sin(phi);
+          const tx = -sinP, tz = cosP;
+
+          for (let iu = 0; iu <= sepU; iu++) {
+            const u = iu / sepU;
+            const r = 0.16 + u * 0.56;
+            const y = -0.04 - Math.pow(u, 1.45) * 0.30 + Math.sin(u * Math.PI) * 0.025;
+            const halfW = Math.pow(1 - u, 1.35) * 0.12;
+
+            for (let iv = 0; iv <= sepV; iv++) {
+              const v = (iv / sepV) * 2 - 1;
+              const idx = iu * (sepV + 1) + iv;
+              const archY = -(v * v) * 0.02 * (1 - u);
+              vPosX[idx] = cosP * r + tx * (v * halfW);
+              vPosY[idx] = y + archY;
+              vPosZ[idx] = sinP * r + tz * (v * halfW);
+            }
+          }
+          shadeAndRasterizeMesh(sepU, sepV, partId, 1, 0.4, 0.12, false, false);
+        }
+
+        // E. 3 SERRATED 3D ROSE LEAVES (2 left, 1 lower-right)
+        const leafSpecs = [
+          { s: 0.36, yaw: Math.PI + 0.24, pitch: -0.20, roll: 0.26, len: 0.72, wid: 0.29 },
+          { s: 0.54, yaw: Math.PI - 0.16, pitch: -0.38, roll: -0.18, len: 0.84, wid: 0.34 },
+          { s: 0.68, yaw: -0.18,          pitch: -0.44, roll: 0.22, len: 0.80, wid: 0.32 }
+        ];
+
+        const leafU = 8, leafV = 6;
+        for (let li = 0; li < leafSpecs.length; li++) {
+          partId++;
+          const lf = leafSpecs[li];
+          const base = stemCenter(lf.s);
+          const cy = Math.cos(lf.yaw), sy = Math.sin(lf.yaw);
+          const cp = Math.cos(lf.pitch), sp = Math.sin(lf.pitch);
+          const cr = Math.cos(lf.roll), sr = Math.sin(lf.roll);
+
+          for (let iu = 0; iu <= leafU; iu++) {
+            const u = iu / leafU;
+            const bladeU = clamp((u - 0.12) / 0.88, 0, 1);
+            const serration = 1 + 0.068 * Math.sin(bladeU * Math.PI * 10);
+            const widthShape = u < 0.12
+              ? 0.022
+              : Math.sin(Math.pow(bladeU, 0.72) * Math.PI) * lf.wid * serration;
+
+            const lx = u * lf.len;
+            const droopY = -Math.pow(u, 1.85) * 0.24;
+
+            for (let iv = 0; iv <= leafV; iv++) {
+              const v = (iv / leafV) * 2 - 1;
+              const idx = iu * (leafV + 1) + iv;
+
+              const ly = droopY + Math.abs(v) * widthShape * 0.24;
+              const lz = v * widthShape;
+
+              const ry = ly * cr - lz * sr;
+              const rz = ly * sr + lz * cr;
+
+              const px = lx * cp - ry * sp;
+              const py = lx * sp + ry * cp;
+
+              vPosX[idx] = base[0] + px * cy + rz * sy;
+              vPosY[idx] = base[1] + py;
+              vPosZ[idx] = base[2] - px * sy + rz * cy;
+            }
+          }
+          shadeAndRasterizeMesh(leafU, leafV, partId, 1, 0.25, 0.08, true, true);
+        }
+
+        // F. UPWARD-CUPPED HYBRID-TEA ROSE BLOOM (44 PETALS IN 6 SPIRAL LAYERS)
+        const petU = 8, petV = 6;
+        for (let layerIdx = 0; layerIdx < PETAL_LAYERS.length; layerIdx++) {
+          const L = PETAL_LAYERS[layerIdx];
+          const layerNorm = layerIdx / (PETAL_LAYERS.length - 1);
+          const localBloom = easeOutCubic(clamp((bloom - layerNorm * 0.10) / 0.90, 0, 1));
+
+          const rStart = L.r0 * mix(0.62, 1.0, localBloom);
+          const rEnd = mix(L.r0 + (L.r1 - L.r0) * 0.38, L.r1, localBloom);
+          const yStart = L.y0;
+          const yEnd = mix(L.y1 * 1.06, L.y1, localBloom);
+
+          for (let i = 0; i < L.count; i++) {
+            partId++;
+            const jitter = Math.sin(partId * 3.71) * 0.07;
+            const phiBase = (2 * Math.PI * i) / L.count + layerIdx * GOLDEN_ANGLE + jitter;
+
+            for (let iu = 0; iu <= petU; iu++) {
+              const u = iu / petU;
+
+              // Monotonic upward height y(u) — NEVER droops downward or turns inside-out
+              const baseY = mix(yStart, yEnd, Math.pow(u, 0.82));
+
+              // Smooth convex goblet belly r(u) hugging the center
+              const rBaseLine = mix(rStart, rEnd, Math.pow(u, 0.88));
+              const belly = Math.sin(u * Math.PI) * L.belly * localBloom;
+              const inward = L.inwardTop * Math.pow(u, 3.0);
+
+              // Subtle outward curl ONLY at the very top rim (u > 0.84)
+              const lipPhase = u > 0.84 ? Math.pow((u - 0.84) / 0.16, 1.8) : 0;
+              const flare = lipPhase * L.lipFlare * localBloom;
+
+              const baseR = Math.max(0.03, rBaseLine + belly - inward + flare);
+
+              // Classic broad rounded rose petal width
+              const obovate = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.68))), 0.56);
+              const halfAngW = L.arcW * obovate * mix(0.75, 1.0, localBloom);
+
+              for (let iv = 0; iv <= petV; iv++) {
+                const v = (iv / petV) * 2 - 1;
+                const idx = iu * (petV + 1) + iv;
+
+                // Cylindrical transverse wrapping guarantees concave inward-facing cup
+                const theta = phiBase + v * halfAngW + L.twist * u * 0.5;
+
+                // Delicate central point at tip (v=0)
+                const tipCrease = Math.exp(-v * v * 8.0) * lipPhase * L.point * localBloom;
+                const edgeRoundY = -(v * v) * 0.035 * (yEnd - yStart) * u;
+
+                const R = baseR + tipCrease * 0.85;
+                const Y = baseY + edgeRoundY + tipCrease * 0.35;
+
+                vPosX[idx] = R * Math.cos(theta);
+                vPosY[idx] = Y;
+                vPosZ[idx] = R * Math.sin(theta);
+              }
+            }
+
+            const collectDew = layerIdx >= 3 && (i % 2 === 0);
+            shadeAndRasterizeMesh(petU, petV, partId, 0, 1.6, 0.48, false, collectDew);
+          }
+        }
+
+        // G. Z-BUFFER SILHOUETTE & CREASE CONTACT-SHADOW POST-PASS
+        if (minGx > maxGx || minGy > maxGy) return;
+
+        for (let gy = minGy; gy <= maxGy; gy++) {
+          const row = gy * gridCols;
+          for (let gx = minGx; gx <= maxGx; gx++) {
+            const idx = row + gx;
+            const myId = petalIdBuf[idx];
+            if (myId === -1) continue;
+
+            const myZ = zBuf[idx];
+            let s = lightBuf[idx];
+            let occluded = 0;
+            let isFrontEdge = 0;
+
+            if (gx > 0) {
+              const nIdx = idx - 1;
+              if (petalIdBuf[nIdx] !== myId) {
+                if (zBuf[nIdx] > myZ + 0.012) occluded++;
+                else isFrontEdge++;
+              }
+            }
+            if (gx < gridCols - 1) {
+              const nIdx = idx + 1;
+              if (petalIdBuf[nIdx] !== myId) {
+                if (zBuf[nIdx] > myZ + 0.012) occluded++;
+                else isFrontEdge++;
+              }
+            }
+            if (gy > 0) {
+              const nIdx = idx - gridCols;
+              if (petalIdBuf[nIdx] !== myId) {
+                if (zBuf[nIdx] > myZ + 0.012) occluded++;
+                else isFrontEdge++;
+              }
+            }
+            if (gy < gridRows - 1) {
+              const nIdx = idx + gridCols;
+              if (petalIdBuf[nIdx] !== myId) {
+                if (zBuf[nIdx] > myZ + 0.012) occluded++;
+                else isFrontEdge++;
+              }
+            }
+
+            if (occluded > 0) {
+              // Crisp dark contact shadow separating overlapping petals
+              s *= occluded >= 2 ? 0.20 : 0.32;
+            } else if (isFrontEdge > 0) {
+              // Crisp luminous petal outline!
+              s += 0.24;
+            }
+
+            finalShadeBuf[idx] = clamp(s, 0, 1);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. ASCII RENDERING + DEWDROP GLINTS + BLOOM COMPOSITE
+      // =========================================================================
+      function drawRoseFromBuffer() {
+        roseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        roseCtx.clearRect(0, 0, width, height);
+
+        if (minGx > maxGx || minGy > maxGy) return;
+
+        const word = (state.word || 'длятебя').replace(/\s+/g, '') || 'роза';
+        const wLen = word.length;
+        const fontSize = Math.max(5.0, cellW * 1.24);
+        const fontStack = `'SF Mono', 'Menlo', 'Monaco', 'Consolas', 'Courier New', monospace`;
+        const fontReg = `400 ${fontSize.toFixed(1)}px ${fontStack}`;
+        const fontBold = `700 ${fontSize.toFixed(1)}px ${fontStack}`;
+
+        roseCtx.textAlign = 'center';
+        roseCtx.textBaseline = 'middle';
+        roseCtx.globalAlpha = 1.0;
+
+        let lastFill = '';
+        let lastBold = false;
+        roseCtx.font = fontReg;
+
+        for (let gy = minGy; gy <= maxGy; gy++) {
+          const row = gy * gridCols;
+          const py = gy * cellH + cellH * 0.5;
+          for (let gx = minGx; gx <= maxGx; gx++) {
+            const idx = row + gx;
+            if (petalIdBuf[idx] === -1) continue;
+
+            const shade = finalShadeBuf[idx];
+            const isBold = shade > 0.62;
+            if (isBold !== lastBold) {
+              roseCtx.font = isBold ? fontBold : fontReg;
+              lastBold = isBold;
+            }
+
+            const lutIdx = Math.min(LUT_SIZE - 1, Math.floor(shade * (LUT_SIZE - 1)));
+            const fill = matBuf[idx] === 1 ? leafLUT[lutIdx] : petalLUT[lutIdx];
+
+            if (fill !== lastFill) {
+              roseCtx.fillStyle = fill;
+              lastFill = fill;
+            }
+
+            const ch = word[(gx + gy * 3) % wLen];
+            roseCtx.fillText(ch, gx * cellW + cellW * 0.5, py);
+          }
+        }
+
+        // Sparkling dewdrop glints passing Z-buffer visibility check
+        if (dewGlints.length > 0) {
+          roseCtx.save();
+          roseCtx.globalCompositeOperation = 'lighter';
+          for (let i = 0; i < dewGlints.length; i++) {
+            const d = dewGlints[i];
+            if (d.gx < 0 || d.gx >= gridCols || d.gy < 0 || d.gy >= gridRows) continue;
+            const zAt = zBuf[d.gy * gridCols + d.gx];
+            if (d.z < zAt - 0.06) continue;
+
+            const pulse = 0.55 + 0.45 * Math.sin(state.elapsed * 3.2 + i * 1.7);
+            const alpha = d.intensity * pulse * 0.88;
+            if (alpha < 0.12) continue;
+
+            const r = Math.max(1.4, cellW * 0.55);
+            const g = roseCtx.createRadialGradient(d.x, d.y, 0, d.x, d.y, r * 2.2);
+            g.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(2)})`);
+            g.addColorStop(0.4, d.isLeaf
+              ? `rgba(218, 244, 192, ${(alpha * 0.55).toFixed(2)})`
+              : `rgba(255, 224, 232, ${(alpha * 0.55).toFixed(2)})`);
+            g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            roseCtx.fillStyle = g;
+            roseCtx.beginPath();
+            roseCtx.arc(d.x, d.y, r * 2.2, 0, Math.PI * 2);
+            roseCtx.fill();
+          }
+          roseCtx.restore();
+        }
+
+        compositeWithGlow();
+      }
+
+      function compositeWithGlow() {
+        glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+        glowCtx.drawImage(roseCanvas, 0, 0, glowCanvas.width, glowCanvas.height);
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.48;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(glowCanvas, 0, 0, canvas.width, canvas.height);
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1.0;
+        ctx.drawImage(roseCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 7. PARTICLE DISSOLVE PHASE (12.5s – 15.2s)
+      // =========================================================================
+      function captureDissolveParticles() {
+        const particles = [];
+        const word = (state.word || 'длятебя').replace(/\s+/g, '') || 'роза';
+        const wLen = word.length;
+        const step = (width < 520 || state.detail === 'ultra') ? 2 : 1;
+
+        for (let gy = minGy; gy <= maxGy; gy += step) {
+          const row = gy * gridCols;
+          const py = gy * cellH + cellH * 0.5;
+          for (let gx = minGx; gx <= maxGx; gx += step) {
+            const idx = row + gx;
+            if (petalIdBuf[idx] === -1) continue;
+
+            const px = gx * cellW + cellW * 0.5;
+            const shade = finalShadeBuf[idx];
+            const lutIdx = Math.min(LUT_SIZE - 1, Math.floor(shade * (LUT_SIZE - 1)));
+            const color = matBuf[idx] === 1 ? leafLUT[lutIdx] : petalLUT[lutIdx];
+
+            const normY = py / Math.max(1, height);
+            const delay = normY * 0.42 + Math.random() * 0.32;
+
+            particles.push({
+              x: px,
+              y: py,
+              vx: (Math.random() - 0.35) * 28,
+              vy: -24 - Math.random() * 36,
+              phase: Math.random() * Math.PI * 2,
+              delay: delay,
+              alpha: 1.0,
+              ch: word[(gx + gy * 3) % wLen],
+              color: color,
+              ember: Math.random() > 0.52
+            });
+          }
+        }
+        state.particles = particles;
+        state.dissolveCaptured = true;
+      }
+
+      function updateAndDrawDissolve(t, dt) {
+        const localT = t - DISSOLVE_START;
+        roseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        roseCtx.clearRect(0, 0, width, height);
+
+        const fontSize = Math.max(5.0, cellW * 1.24);
+        roseCtx.font = `600 ${fontSize.toFixed(1)}px 'SF Mono', 'Menlo', 'Monaco', 'Consolas', 'Courier New', monospace`;
+        roseCtx.textAlign = 'center';
+        roseCtx.textBaseline = 'middle';
+
+        const particles = state.particles;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (p.alpha <= 0.01) continue;
+
+          if (localT >= p.delay) {
+            p.vy -= 18 * dt;
+            p.x += (p.vx + Math.sin(t * 2.8 + p.phase) * 18) * dt;
+            p.y += p.vy * dt;
+            p.alpha -= dt / 1.65;
+          }
+
+          if (p.alpha <= 0.01) continue;
+
+          roseCtx.globalAlpha = clamp(p.alpha, 0, 1);
+          roseCtx.fillStyle = p.color;
+
+          if (p.ember && localT > p.delay + 0.25) {
+            roseCtx.beginPath();
+            roseCtx.arc(p.x, p.y, Math.max(1.1, cellW * 0.32 * p.alpha), 0, Math.PI * 2);
+            roseCtx.fill();
+          } else {
+            roseCtx.fillText(p.ch, p.x, p.y);
+          }
+        }
+
+        compositeWithGlow();
+      }
+
+      // =========================================================================
+      // 8. STARRY BOKEH BACKGROUND
+      // =========================================================================
+      function drawAtmosphere(t, dt) {
+        const pal = PALETTES[state.paletteKey] || PALETTES.velvet;
+        const bright = state.starsBrightness;
+
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const haloY = height * (state.codeVisible ? 0.34 : 0.40);
+        const haloR = Math.min(width, height) * (0.44 + 0.03 * Math.sin(t * 0.9));
+        const haloGrad = ctx.createRadialGradient(width * 0.52, haloY, 0, width * 0.52, haloY, haloR);
+        haloGrad.addColorStop(0, pal.bokeh + (0.14 * bright).toFixed(3) + ')');
+        haloGrad.addColorStop(0.55, pal.bokeh + (0.045 * bright).toFixed(3) + ')');
+        haloGrad.addColorStop(1, pal.bokeh + '0)');
+        ctx.fillStyle = haloGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        if (bright <= 0.01) {
+          ctx.restore();
+          return;
+        }
+
+        // 1. Out-of-focus drifting bokeh circles
+        for (let i = 0; i < bokehOrbs.length; i++) {
+          const b = bokehOrbs[i];
+          b.x = (b.x + b.vx * dt + 1) % 1;
+          b.y = (b.y + b.vy * dt + 1) % 1;
+
+          const bx = b.x * width;
+          const by = b.y * height;
+          const pulse = 0.65 + 0.35 * Math.sin(t * b.speed + b.phase);
+          const alpha = Math.min(0.35, b.alpha * pulse * bright);
+
+          const grad = ctx.createRadialGradient(bx, by, 0, bx, by, b.r);
+          grad.addColorStop(0, pal.bokeh + alpha.toFixed(3) + ')');
+          grad.addColorStop(0.6, pal.bokeh + (alpha * 0.35).toFixed(3) + ')');
+          grad.addColorStop(1, pal.bokeh + '0)');
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 2. Twinkling star dust dots
+        for (let i = 0; i < starDots.length; i++) {
+          const s = starDots[i];
+          s.x = (s.x + s.vx * dt + 1) % 1;
+          s.y = (s.y + s.vy * dt + 1) % 1;
+
+          const twinkle = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+          ctx.globalAlpha = clamp(s.baseAlpha * twinkle * bright, 0, 1);
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3. 4-pointed sparkling stars
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < sparkleStars.length; i++) {
+          const sp = sparkleStars[i];
+          const wave = Math.pow(0.5 + 0.5 * Math.sin(t * sp.speed + sp.phase), 3.2);
+          if (wave < 0.04) continue;
+
+          const sx = sp.x * width;
+          const sy = sp.y * height;
+          const sz = sp.size * (0.55 + 0.65 * wave);
+          const rot = sp.rot + t * sp.rotSpeed;
+
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(rot);
+          ctx.globalAlpha = clamp(wave * 0.88 * bright, 0, 1);
+
+          const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, sz * 0.85);
+          coreGrad.addColorStop(0, '#ffffff');
+          coreGrad.addColorStop(0.35, pal.starTint);
+          coreGrad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = coreGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, sz * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          const thick = sz * 0.11;
+          ctx.moveTo(0, -sz);
+          ctx.quadraticCurveTo(thick, -thick, sz, 0);
+          ctx.quadraticCurveTo(thick, thick, 0, sz);
+          ctx.quadraticCurveTo(-thick, thick, -sz, 0);
+          ctx.quadraticCurveTo(-thick, -thick, 0, -sz);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 9. TOP TYPEWRITER HEADER & SYNCHRONIZED CODE WINDOW
+      // =========================================================================
+      const typewriterEl = document.getElementById('typewriter-text');
+
+      function updateTypewriter(t) {
+        const fullText = state.caption || 'для тебя:';
+        const phaseT = state.dissolveEnabled ? t : state.elapsed;
+        if (phaseT < 1.2) {
+          const count = Math.max(1, Math.floor(clamp(phaseT / 1.05, 0, 1) * fullText.length));
+          typewriterEl.textContent = fullText.slice(0, count);
+        } else {
+          typewriterEl.textContent = fullText;
+        }
+      }
+
+      const CODE_LINES = [
+        '<span class="kw">import</span> <span class="var">math</span>',
+        '<span class="kw">from</span> <span class="var">botany</span> <span class="kw">import</span> <span class="var">Screen</span>, <span class="var">mix</span>, <span class="var">ease</span>, <span class="var">crimson</span>, <span class="var">olive</span>',
+        '',
+        '<span class="const">GOLDEN_ANGLE</span> <span class="op">=</span> <span class="num">2.399963</span>',
+        '<span class="const">WORD</span> <span class="op">=</span> <span class="str">"длятебя"</span>',
+        '',
+        '<span class="kw">def</span> <span class="fn">cupped_petal</span>(<span class="var">layer</span>, <span class="var">i</span>, <span class="var">u</span>, <span class="var">v</span>, <span class="var">bloom</span>):',
+        '    <span class="var">phi</span> <span class="op">=</span> <span class="num">2</span> <span class="op">*</span> <span class="var">math</span>.<span class="var">pi</span> <span class="op">*</span> <span class="var">i</span> <span class="op">/</span> <span class="var">layer</span>.<span class="var">k</span> <span class="op">+</span> <span class="var">layer</span>.<span class="var">idx</span> <span class="op">*</span> <span class="const">GOLDEN_ANGLE</span>',
+        '    <span class="var">y</span> <span class="op">=</span> <span class="fn">mix</span>(<span class="var">layer</span>.<span class="var">y0</span>, <span class="var">layer</span>.<span class="var">y1</span>, <span class="var">u</span> <span class="op">**</span> <span class="num">0.82</span>)',
+        '    <span class="var">r</span> <span class="op">=</span> <span class="fn">mix</span>(<span class="var">layer</span>.<span class="var">r0</span>, <span class="var">layer</span>.<span class="var">r1</span>, <span class="var">u</span> <span class="op">**</span> <span class="num">0.88</span>) <span class="op">+</span> <span class="var">math</span>.<span class="fn">sin</span>(<span class="var">math</span>.<span class="var">pi</span> <span class="op">*</span> <span class="var">u</span>) <span class="op">*</span> <span class="var">layer</span>.<span class="var">belly</span>',
+        '    <span class="kw">return</span> (<span class="var">r</span> <span class="op">*</span> <span class="var">math</span>.<span class="fn">cos</span>(<span class="var">phi</span>), <span class="var">y</span>, <span class="var">r</span> <span class="op">*</span> <span class="var">math</span>.<span class="fn">sin</span>(<span class="var">phi</span>))',
+        '',
+        '<span class="kw">def</span> <span class="fn">stem_and_leaves</span>(<span class="var">screen</span>):',
+        '    <span class="var">screen</span>.<span class="fn">rasterize</span>(<span class="fn">calyx_and_sepals</span>(<span class="num">5</span>), <span class="var">mat</span><span class="op">=</span><span class="fn">olive</span>)',
+        '    <span class="var">screen</span>.<span class="fn">rasterize</span>(<span class="fn">curved_stem_thorns</span>(<span class="num">4</span>), <span class="var">mat</span><span class="op">=</span><span class="fn">olive</span>)',
+        '    <span class="var">screen</span>.<span class="fn">rasterize</span>(<span class="fn">serrated_leaves</span>(<span class="num">3</span>), <span class="var">mat</span><span class="op">=</span><span class="fn">olive</span>)',
+        '',
+        '<span class="kw">def</span> <span class="fn">silhouette_postpass</span>(<span class="var">zbuf</span>, <span class="var">petal_id</span>, <span class="var">shade</span>):',
+        '    <span class="kw">if</span> <span class="fn">neighbor_closer</span>(<span class="var">zbuf</span>, <span class="var">petal_id</span>):',
+        '        <span class="kw">return</span> <span class="var">shade</span> <span class="op">*</span> <span class="num">0.28</span>',
+        '    <span class="kw">if</span> <span class="fn">neighbor_farther</span>(<span class="var">zbuf</span>, <span class="var">petal_id</span>):',
+        '        <span class="kw">return</span> <span class="fn">min</span>(<span class="num">1.0</span>, <span class="var">shade</span> <span class="op">+</span> <span class="num">0.24</span>)',
+        '    <span class="kw">return</span> <span class="var">shade</span>',
+        '',
+        '<span class="kw">def</span> <span class="fn">dissolve_embers</span>(<span class="var">screen</span>, <span class="var">t</span>):',
+        '    <span class="kw">for</span> <span class="var">p</span> <span class="kw">in</span> <span class="var">screen</span>.<span class="fn">particles</span>():',
+        '        <span class="var">p</span>.<span class="var">y</span> <span class="op">-=</span> <span class="var">p</span>.<span class="var">vy</span> <span class="op">*</span> <span class="var">dt</span>',
+        '        <span class="var">p</span>.<span class="fn">fade</span>(<span class="num">1.65</span>)',
+        '',
+        '<span class="kw">def</span> <span class="fn">main</span>():',
+        '    <span class="var">screen</span> <span class="op">=</span> <span class="fn">Screen</span>(<span class="var">title</span><span class="op">=</span><span class="str">"для тебя:"</span>, <span class="var">pitch</span><span class="op">=</span><span class="num">26</span>)',
+        '    <span class="kw">while</span> <span class="var">screen</span>.<span class="var">open</span>:',
+        '        <span class="var">t</span> <span class="op">=</span> <span class="var">screen</span>.<span class="var">time</span> <span class="op">%</span> <span class="num">16</span>',
+        '        <span class="fn">render_rose</span>(<span class="var">screen</span>, <span class="var">t</span>) <span class="kw">if</span> <span class="var">t</span> <span class="op">&lt;</span> <span class="num">12.5</span> <span class="kw">else</span> <span class="fn">dissolve_embers</span>(<span class="var">screen</span>, <span class="var">t</span>)',
+        '        <span class="var">screen</span>.<span class="fn">flip</span>(<span class="var">fps</span><span class="op">=</span><span class="num">60</span>)'
+      ];
+
+      const codeScrollEl = document.getElementById('code-scroll');
+      const codeLineEls = CODE_LINES.map((html, idx) => {
+        const div = document.createElement('div');
+        div.className = 'code-line';
+        div.innerHTML = `<span class="ln">${idx + 1}</span><span>${html}</span>`;
+        codeScrollEl.appendChild(div);
+        return div;
+      });
+
+      let currentScrollY = 0;
+      let activeLineIndex = -1;
+
+      function updateCodeViewer(t, dt) {
+        if (!state.codeVisible) return;
+
+        let targetLine = 30;
+        if (!state.dissolveEnabled) {
+          const cT = state.elapsed % 12.0;
+          if (cT < 4.0) targetLine = Math.floor(mix(6, 10.9, cT / 4.0));
+          else if (cT < 7.5) targetLine = Math.floor(mix(12, 15.9, (cT - 4.0) / 3.5));
+          else targetLine = Math.floor(mix(17, 22.9, (cT - 7.5) / 4.5));
+        } else if (t < 1.2) {
+          targetLine = 30;
+        } else if (t < 4.5) {
+          targetLine = Math.floor(mix(6, 10.9, (t - 1.2) / 3.3));
+        } else if (t < 8.0) {
+          targetLine = Math.floor(mix(12, 15.9, (t - 4.5) / 3.5));
+        } else if (t < 12.5) {
+          targetLine = Math.floor(mix(17, 22.9, (t - 8.0) / 4.5));
+        } else if (t < 15.2) {
+          targetLine = Math.floor(mix(24, 27.9, (t - 12.5) / 2.7));
+        } else {
+          targetLine = Math.floor(mix(29, 34.9, (t - 15.2) / 0.8));
+        }
+
+        if (targetLine !== activeLineIndex) {
+          if (activeLineIndex >= 0 && codeLineEls[activeLineIndex]) {
+            codeLineEls[activeLineIndex].classList.remove('active');
+          }
+          activeLineIndex = targetLine;
+          if (codeLineEls[activeLineIndex]) {
+            codeLineEls[activeLineIndex].classList.add('active');
+          }
+        }
+
+        const lineHeight = 16;
+        const visibleHeight = 84;
+        const maxScroll = Math.max(0, CODE_LINES.length * lineHeight - visibleHeight);
+        const desiredY = clamp(targetLine * lineHeight - visibleHeight * 0.42, 0, maxScroll);
+
+        currentScrollY += (desiredY - currentScrollY) * Math.min(1, dt * 6.5);
+        codeScrollEl.style.transform = `translate3d(0, ${-currentScrollY.toFixed(2)}px, 0)`;
+      }
+
+      // =========================================================================
+      // 10. INTERACTIVE TOUCH / MOUSE ORBIT CONTROLS
+      // =========================================================================
+      canvas.addEventListener('pointerdown', (e) => {
+        state.isDragging = true;
+        state.lastPointerX = e.clientX;
+        state.lastPointerY = e.clientY;
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!state.isDragging) return;
+        const dx = e.clientX - state.lastPointerX;
+        const dy = e.clientY - state.lastPointerY;
+        state.lastPointerX = e.clientX;
+        state.lastPointerY = e.clientY;
+
+        state.targetDragYaw += dx * 0.0085;
+        state.targetDragPitch = clamp(state.targetDragPitch + dy * 0.0065, -0.31, 0.35);
+      });
+
+      function endDrag() {
+        state.isDragging = false;
+      }
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+
+      // =========================================================================
+      // 11. SETTINGS DRAWER & UI CONTROLS
+      // =========================================================================
+      const settingsToggle = document.getElementById('settings-toggle');
+      const settingsPanel = document.getElementById('settings-panel');
+      const inputCaption = document.getElementById('input-caption');
+      const inputWord = document.getElementById('input-word');
+      const inputContrast = document.getElementById('input-contrast');
+      const contrastVal = document.getElementById('contrast-val');
+      const inputStars = document.getElementById('input-stars');
+      const starsVal = document.getElementById('stars-val');
+      const paletteGrid = document.getElementById('palette-grid');
+      const detailRow = document.getElementById('detail-row');
+      const inputDissolve = document.getElementById('input-dissolve');
+      const btnPlayPause = document.getElementById('btn-playpause');
+      const btnReplay = document.getElementById('btn-replay');
+      const codeWindow = document.getElementById('code-window');
+      const codeClose = document.getElementById('code-close');
+      const reopenCode = document.getElementById('reopen-code');
+
+      settingsToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = settingsPanel.classList.toggle('open');
+        settingsToggle.classList.toggle('active', isOpen);
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!settingsPanel.contains(e.target) && e.target !== settingsToggle) {
+          settingsPanel.classList.remove('open');
+          settingsToggle.classList.remove('active');
+        }
+      });
+
+      inputCaption.addEventListener('input', () => {
+        state.caption = inputCaption.value;
+        document.title = (state.caption || 'для тебя') + ' — 3D ASCII Роза';
+      });
+
+      inputWord.addEventListener('input', () => {
+        state.word = inputWord.value;
+      });
+
+      inputContrast.addEventListener('input', () => {
+        state.contrast = parseFloat(inputContrast.value);
+        contrastVal.textContent = state.contrast.toFixed(2);
+        rebuildColorLUTs();
+      });
+
+      inputStars.addEventListener('input', () => {
+        state.starsBrightness = parseFloat(inputStars.value);
+        starsVal.textContent = state.starsBrightness.toFixed(2);
+      });
+
+      paletteGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.palette-btn');
+        if (!btn) return;
+        const key = btn.dataset.palette;
+        if (!PALETTES[key]) return;
+        state.paletteKey = key;
+
+        paletteGrid.querySelectorAll('.palette-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.documentElement.style.setProperty('--bg-center', PALETTES[key].centerBg);
+        document.documentElement.style.setProperty('--accent', PALETTES[key].accent);
+        rebuildColorLUTs();
+      });
+
+      detailRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.detail = btn.dataset.detail;
+        detailRow.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        resize();
+      });
+
+      inputDissolve.addEventListener('change', () => {
+        state.dissolveEnabled = inputDissolve.checked;
+        if (!state.dissolveEnabled) {
+          state.dissolveCaptured = false;
+          state.particles = [];
+        }
+      });
+
+      btnPlayPause.addEventListener('click', () => {
+        state.paused = !state.paused;
+        btnPlayPause.textContent = state.paused ? 'Продолжить' : 'Пауза';
+      });
+
+      btnReplay.addEventListener('click', () => {
+        state.elapsed = 0;
+        state.dissolveCaptured = false;
+        state.particles = [];
+        state.paused = false;
+        btnPlayPause.textContent = 'Пауза';
+      });
+
+      function setCodeVisible(visible) {
+        state.codeVisible = visible;
+        codeWindow.classList.toggle('hidden', !visible);
+        reopenCode.classList.toggle('visible', !visible);
+      }
+
+      codeClose.addEventListener('click', () => setCodeVisible(false));
+      reopenCode.addEventListener('click', () => setCodeVisible(true));
+
+      // =========================================================================
+      // 12. MAIN 60 FPS ANIMATION LOOP (IMMEDIATE START)
+      // =========================================================================
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        if (!state.lastFrameTime) state.lastFrameTime = now;
+        const rawDt = (now - state.lastFrameTime) / 1000;
+        state.lastFrameTime = now;
+        const dt = Math.min(Math.max(rawDt, 0), 0.05);
+
+        if (!state.paused) {
+          state.elapsed += dt;
+        }
+
+        if (!state.isDragging) {
+          state.targetDragPitch *= Math.pow(0.32, dt);
+        }
+        state.dragYaw += (state.targetDragYaw - state.dragYaw) * Math.min(1, dt * 8);
+        state.dragPitch += (state.targetDragPitch - state.dragPitch) * Math.min(1, dt * 8);
+
+        const t = state.elapsed % LOOP_DURATION;
+
+        if ((!state.dissolveEnabled || t < DISSOLVE_START) && state.dissolveCaptured) {
+          state.dissolveCaptured = false;
+          state.particles = [];
+        }
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        drawAtmosphere(state.elapsed, state.paused ? 0 : dt);
+
+        if (!state.dissolveEnabled || t < DISSOLVE_START) {
+          renderCompleteRose(t);
+          drawRoseFromBuffer();
+        } else if (t < DISSOLVE_END) {
+          if (!state.dissolveCaptured) {
+            renderCompleteRose(DISSOLVE_START);
+            captureDissolveParticles();
+          }
+          updateAndDrawDissolve(t, state.paused ? 0 : dt);
+        }
+
+        updateTypewriter(t);
+        updateCodeViewer(t, dt);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
